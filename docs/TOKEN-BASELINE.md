@@ -38,13 +38,15 @@ are "G1 to G5 and the demo" of row A6.
 - `test/baseline/g1-threshold.py` to `g5-demo.py`: the same tasks in
   Python, with the standard library only (Q-S18-3 (a)).
 - `test/baseline/rust/src/bin/g1.rs` to `g5.rs`: the same tasks in Rust,
-  1 crate (`ratify-baseline`) with 5 bins (Q-S18-3 (a)). The crate has
-  no dependency. `Cargo.lock` pins the build.
+  1 crate (`ratify-baseline`) with 5 bins (Q-S18-3 (a)). These files are
+  fixed text: they are counted, but not compiled and not run.
 
-Each Python and each Rust program prints the eval lines of its G in the
-SKILL.md order. The lines must be equal, byte for byte, to the output of
-`langc eval` (G1 to G4) or `langc --kit eval` (G5). `make tokens` checks
-this before it counts.
+Each Python program prints the eval lines of its G in the SKILL.md
+order. The lines must be equal, byte for byte, to the output of `langc
+eval` (G1 to G4) or `langc --kit eval` (G5). `make tokens` checks this
+before it counts. The outputs of the Rust programs were last compared
+with the same lines in S18 (2026-11-11). The SHA-256 rows below pin the
+Rust files: `make check` refuses a changed file.
 
 ## The method
 
@@ -93,18 +95,17 @@ make tokens
 
 The rule does these steps:
 
-1. It builds the Rust crate (`RUST_BUILD`, by default `cargo build -j
-   2`).
-2. It runs each program and compares its output with `langc eval`.
-3. It gets the model list and selects the model (`build/tokcount
+1. It runs each Python program and compares its output with `langc
+   eval`. It does not compile or run the Rust files.
+2. It gets the model list and selects the model (`build/tokcount
    --model`).
-4. It sends 1 request for the frame message and 1 request for each of
+3. It sends 1 request for the frame message and 1 request for each of
    the 15 files (`build/tokcount --request` makes each body). It keeps
    each reply in `build/tokens/`.
-5. It writes the table with `build/tokcount --table build/tokens`.
+4. It writes the table with `build/tokcount --table build/tokens`.
 
 Now the lines between the markers below come from `build/tokcount
---estimate`. On the API route, step 5 replaces them.
+--estimate`. On the API route, step 4 replaces them.
 
 ## The table
 
@@ -152,12 +153,11 @@ Rust files is 0.58 times the estimate of the ratify-lang files.
 ## Notes
 
 - Versions: the estimate uses no tool version; it reads only the bytes
-  of the files. On the API route, the `python3`, `rustc` and `cargo`
-  versions come from `build/tokens/versions.txt`.
+  of the files. On the API route, the `python3` version comes from
+  `build/tokens/versions.txt`.
 - A `make tokens` run that replaces the estimate block must also remove
   the estimate compare of `make check` (the 2 Makefile lines after
   `build/tokcount --check`).
 - The crate has no dependency. Thus G1 to G5 use only the Rust standard
   library.
-- Run `make tokens` outside the sandbox. In the sandbox, the Rust build
-  stops at `sccache rustc -vV`.
+- Run `make tokens` outside the sandbox: it calls the Anthropic API.

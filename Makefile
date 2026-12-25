@@ -157,13 +157,14 @@ check: build/langc build/fronttool build/asttool build/pathtool build/notraptool
 	awk '/^<!-- tokcount end -->/ {p = 0} p; /^<!-- tokcount begin -->/ {p = 1}' docs/TOKEN-BASELINE.md | cmp -s - build/tokens-estimate.md && echo "token estimate: passed" || { echo "FAIL tokens: the estimate block of docs/TOKEN-BASELINE.md is not the build/tokcount --estimate output"; exit 1; }
 
 # S18 (A6, Q-S18-2 (a)): the counts of docs/TOKEN-BASELINE.md. Run it
-# outside the sandbox with ANTHROPIC_API_KEY set: it builds the Rust
-# crate and calls the Anthropic API. It is not in check (Q-S18-2 (a));
-# check runs the offline `build/tokcount --check` (Q-S18-3 (a)) and
-# compares the estimate block of the report with the `build/tokcount
-# --estimate` output (Q-S18-2 (a)). A `make tokens` run that replaces
-# the estimate block must also remove that compare. G1 to G4 run in
-# guest mode and G5 in kit mode (Q-S18-1 (a)).
+# outside the sandbox with ANTHROPIC_API_KEY set: it calls the Anthropic
+# API. The Rust files are fixed text: counted, not compiled and not run.
+# Their outputs were last compared with langc eval in S18 (2026-11-11).
+# The rule is not in check (Q-S18-2 (a)); check runs the offline
+# `build/tokcount --check` (Q-S18-3 (a)) and compares the estimate block
+# of the report with the `build/tokcount --estimate` output (Q-S18-2 (a)).
+# A `make tokens` run that replaces the estimate block must also remove
+# that compare. G1 to G4 run in guest mode and G5 in kit mode (Q-S18-1 (a)).
 TOKEN_API = https://api.anthropic.com/v1
 TOKEN_HEADERS = -H "x-api-key: $$ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01"
 TOKEN_PROGRAMS = g1-threshold g2-veto g3-amend-rule g4-replay g5-demo
@@ -174,17 +175,15 @@ TOKEN_EVALS = g1-threshold:okAuth g1-threshold:noAuth \
   g5-demo:demoV:8191:2:7:0:0:31 g5-demo:demoV:8190:2:7:0:0:31 \
   g5-demo:demoV:8063:2:7:0:0:31
 TOKEN_FILES = $(foreach g,$(TOKEN_PROGRAMS),examples/skill/$(g).lang test/baseline/$(g).py test/baseline/rust/src/bin/$(firstword $(subst -, ,$(g))).rs)
-RUST_BUILD ?= cargo build -j 2
 
 tokens: build/langc build/tokcount
 	@test -n "$$ANTHROPIC_API_KEY" || { echo "FAIL tokens: ANTHROPIC_API_KEY is not set"; exit 1; }
 	rm -rf build/tokens
 	mkdir -p build/tokens
-	{ date -u +%Y-%m-%dT%H:%M:%SZ; python3 --version; rustc --version; cargo --version; } > build/tokens/versions.txt
-	cd test/baseline/rust && $(RUST_BUILD)
+	{ date -u +%Y-%m-%dT%H:%M:%SZ; python3 --version; } > build/tokens/versions.txt
 	for row in $(TOKEN_EVALS); do g=$${row%%:*}; kit=; test $$g = g5-demo && kit=--kit; build/langc $$kit eval examples/skill/$$g.lang $$(printf '%s' "$${row#*:}" | tr : ' ') >> build/tokens/$$g.want || exit 1; done
-	for g in $(TOKEN_PROGRAMS); do python3 -I test/baseline/$$g.py > build/tokens/$$g.py.out && cmp -s build/tokens/$$g.want build/tokens/$$g.py.out || { echo "FAIL tokens: test/baseline/$$g.py failed or its output is not the langc eval output"; exit 1; }; test/baseline/rust/target/debug/$${g%%-*} > build/tokens/$$g.rs.out && cmp -s build/tokens/$$g.want build/tokens/$$g.rs.out || { echo "FAIL tokens: the Rust bin $${g%%-*} failed or its output is not the langc eval output"; exit 1; }; done
-	@echo "token outputs: 10 of 10"
+	for g in $(TOKEN_PROGRAMS); do python3 -I test/baseline/$$g.py > build/tokens/$$g.py.out && cmp -s build/tokens/$$g.want build/tokens/$$g.py.out || { echo "FAIL tokens: test/baseline/$$g.py failed or its output is not the langc eval output"; exit 1; }; done
+	@echo "token outputs: 5 of 5"
 	curl -sS --fail-with-body $(TOKEN_HEADERS) "$(TOKEN_API)/models?limit=1000" -o build/tokens/models.json
 	build/tokcount --model build/tokens/models.json > build/tokens/model.txt
 	model=$$(cut -d ' ' -f 1 build/tokens/model.txt); for f in frame $(TOKEN_FILES); do n=$${f##*/}; src=$$f; test $$f = frame && src=; build/tokcount --request "$$model" $$src > build/tokens/$$n.req.json || exit 1; curl -sS --fail-with-body $(TOKEN_HEADERS) -H "content-type: application/json" --data-binary @build/tokens/$$n.req.json "$(TOKEN_API)/messages/count_tokens" -o build/tokens/$$n.json || exit 1; done

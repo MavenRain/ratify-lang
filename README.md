@@ -89,7 +89,8 @@ and the rules for a change.
   estimate, the SHA-256 pin of the 15 counted files and the count_tokens
   route of `make tokens`.
 - `test/baseline/` and `test/tokcount.c`: G1 to G5 in Python and in Rust
-  (1 crate in `test/baseline/rust/`), and the tool `build/tokcount`.
+  (1 crate in `test/baseline/rust/`), and the tool `build/tokcount`. The
+  Rust files are fixed text: they are counted, but not compiled.
   `make check` prints `token report hashes: 15 of 15` and
   `token estimate: passed`.
 - `SPEC.md`: the language specification.

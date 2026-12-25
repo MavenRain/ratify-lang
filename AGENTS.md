@@ -152,7 +152,8 @@ on stderr, and exits with code 2. The usage text has all the verbs.
   (`test/skilltool.c`).
 - `test/baseline/`, `test/tokcount.c` and `docs/TOKEN-BASELINE.md`: the
   token comparison (A6). `test/baseline/` has G1 to G5 in Python and in
-  Rust. `make check` runs the offline check of `build/tokcount`;
+  Rust. The Rust files are fixed text: do not change, compile or run
+  them. `make check` runs the offline check of `build/tokcount`;
   `make tokens` runs the count_tokens route outside the sandbox, with
   `ANTHROPIC_API_KEY`.
 - `noir/`: the Nargo packages of the Noir relations.
